@@ -35,6 +35,9 @@ LOCK_ID="omakase-pixel.lock"
 
 THEMES_DIR="$HOME/.config/omarchy/themes"
 PLUGINS_DIR="$HOME/.config/omarchy/plugins"
+# Hidden from Omarchy's top-level plugin scan: displaced manifests must never
+# shadow the active clone while remaining available for uninstall.
+BACKUP_ROOT="$PLUGINS_DIR/.omakase-pixel-backups"
 THEME_DST="$THEMES_DIR/$THEME_NAME"
 PLUGIN_DST="$PLUGINS_DIR/$PLUGIN_ID"
 LOCK_DST="$PLUGINS_DIR/$LOCK_ID"
@@ -45,6 +48,21 @@ say()  { printf '\033[1m==>\033[0m %s\n' "$*"; }
 warn() { printf '\033[33m==>\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[31m==>\033[0m %s\n' "$*" >&2; exit 1; }
 have() { command -v "$1" >/dev/null 2>&1; }
+
+# Older installers parked backups beside the active plugin. Omarchy scans every
+# top-level manifest, so a stale clone with the same id can replace the active
+# one. Move those backups into a hidden directory without deleting them.
+migrate_legacy_displaced() {
+  local plugin_id="$1" legacy target
+  for legacy in "$PLUGINS_DIR/$plugin_id.displaced."*; do
+    [ -e "$legacy" ] || continue
+    mkdir -p "$BACKUP_ROOT"
+    target="$BACKUP_ROOT/${legacy##*/}"
+    [ ! -e "$target" ] || die "backup already exists at $target; refusing to overwrite it"
+    say "moving $(basename "$legacy") outside the plugin scan namespace"
+    mv "$legacy" "$target"
+  done
+}
 
 DO_THEME=1
 DO_PLUGIN=1
@@ -111,14 +129,17 @@ install_plugin() {
   [ -f "$PLUGIN_SRC/manifest.json" ] || die "omakase-pixel.menu/manifest.json is missing"
 
   mkdir -p "$PLUGINS_DIR"
+  migrate_legacy_displaced "$PLUGIN_ID"
 
   # A re-run on an already-installed tree must not displace its own copy
   # (that would orphan the live plugin under a timestamped name).
   [ -f "$PLUGIN_DST/.installed-by-omarchy-pixel-effect" ] && rm -rf "$PLUGIN_DST"
 
-  # Back up a displaced plugin (same id) so --uninstall can put it back.
+  # Back up a displaced plugin (same id) outside the scanner's namespace so
+  # --uninstall can put it back without it shadowing this installation.
   if [ -e "$PLUGIN_DST" ]; then
-    local displaced="$PLUGIN_DST.displaced.$(date +%s)"
+    mkdir -p "$BACKUP_ROOT"
+    local displaced="$BACKUP_ROOT/$PLUGIN_ID.$(date +%s)"
     say "a plugin already lives at $PLUGIN_DST — moving it to $(basename "$displaced")"
     mv "$PLUGIN_DST" "$displaced"
   fi
@@ -192,10 +213,12 @@ install_lock() {
   [ -f "$LOCK_SRC/manifest.json" ] || die "omakase-pixel.lock/manifest.json is missing"
 
   mkdir -p "$PLUGINS_DIR"
+  migrate_legacy_displaced "$LOCK_ID"
 
   [ -f "$LOCK_DST/.installed-by-omarchy-pixel-effect" ] && rm -rf "$LOCK_DST"
   if [ -e "$LOCK_DST" ]; then
-    local displaced="$LOCK_DST.displaced.$(date +%s)"
+    mkdir -p "$BACKUP_ROOT"
+    local displaced="$BACKUP_ROOT/$LOCK_ID.$(date +%s)"
     say "a plugin already lives at $LOCK_DST — moving it to $(basename "$displaced")"
     mv "$LOCK_DST" "$displaced"
   fi
@@ -251,12 +274,15 @@ restart_shell() {
 uninstall() {
   local touched=0
 
+  migrate_legacy_displaced "$PLUGIN_ID"
+  migrate_legacy_displaced "$LOCK_ID"
+
   if [ -e "$PLUGIN_DST/.installed-by-omarchy-pixel-effect" ] || [ -d "$PLUGIN_DST" ]; then
     say "removing the '$PLUGIN_ID' menu plugin"
     rm -rf "$PLUGIN_DST"
     # Restore a displaced plugin if one was parked.
     local displaced
-    for displaced in "$PLUGIN_DST".displaced.*; do
+    for displaced in "$BACKUP_ROOT/$PLUGIN_ID".*; do
       [ -e "$displaced" ] || continue
       say "restoring displaced plugin $(basename "$displaced") -> $PLUGIN_DST"
       mv "$displaced" "$PLUGIN_DST"
@@ -269,7 +295,7 @@ uninstall() {
     say "removing the '$LOCK_ID' lock plugin"
     rm -rf "$LOCK_DST"
     local displaced
-    for displaced in "$LOCK_DST".displaced.*; do
+    for displaced in "$BACKUP_ROOT/$LOCK_ID".*; do
       [ -e "$displaced" ] || continue
       say "restoring displaced plugin $(basename "$displaced") -> $LOCK_DST"
       mv "$displaced" "$LOCK_DST"

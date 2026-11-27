@@ -30,8 +30,8 @@ The Pixel Fade effect works on any theme but it was specifically built around th
 
 ## Requirements
 
-- **Omarchy 4.0.x** (built and tested on `4.0.4`). The menu's app-list fallback
-  is what you actually want on 4.0.4+ — see *Why the fallback exists* below.
+- **Omarchy 4.6.0-rc1** (tested). The menu was originally built for `4.0.4`;
+  its app-list fallback remains in place — see *Why the fallback exists* below.
 - `jq` (used to patch `shell.json` safely). Install with `sudo pacman -S jq`.
 - `git`, and an [XDG] set of app `.desktop` files (any normal Omarchy install has these).
 
@@ -150,6 +150,11 @@ A fork of the stock `omarchy.menu` plugin with two additions:
     `Inherits=` chain, then `hicolor`/`Adwaita`; scalable SVGs are preferred, then
     128/48/32/24 px PNGs. Apps with genuinely missing icon files may render iconless but are never broken.
 
+The menu also implements Omarchy 4.6's native keybindings mode: **SUPER+K** and
+**Learn → Keybindings** open the searchable binding list in the same pixel-styled
+surface, and selecting a row dispatches that binding through Omarchy's normal
+keybinding dispatcher.
+
 ### Why the fallback exists (the two bugs it fixes)
 
 Other theme plugins (this idea was heavily inspired by [Pierre-Aoki's Netrunner](https://github.com/Pierre-Aoki/omarchy-netrunner-theme) theme plugin) carried a custom SUPER+SPACE menu that relied
@@ -218,6 +223,7 @@ Omarchy-Pixel-Effect/
 | Symptom | Fix |
 | ------- | --- |
 | SUPER+SPACE does nothing | The shell may not have loaded the plugin yet: `omarchy restart shell`, then try again. Check the bar's left menu slot names `omakase-pixel.menu`. |
+| SUPER+K or Learn → Keybindings opens the root menu | Update to `omakase-pixel.menu` 1.0.1 or later with `./install.sh --plugin`. Older clones do not recognize Omarchy 4.6's `keybindings` payload and fall back to `root`. |
 | Empty Applications list | You're on a host that *does* expose `appLibrary` to this plugin (pre-4.0.4 or a first-party build). The menu then uses `appLibrary`; if it's still empty, confirm `.desktop` files exist under the XDG `applications` dirs. |
 | Some apps show no icon | Their icon file is genuinely missing from your icon theme; they render iconless by design. |
 | Menu didn't pick up my shell.json edits | `shell.json` hot-reloads, but the *plugin swap* needs a shell restart: `omarchy restart shell`. |

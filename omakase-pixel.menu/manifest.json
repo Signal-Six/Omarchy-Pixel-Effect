@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "omakase-pixel.menu",
   "name": "Omakase Pixel menu",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "author": "Signal-Six",
   "description": "Quickshell-powered Omarchy command menu",
   "kinds": [
